@@ -2,7 +2,7 @@
 
 **Eight beliefs about EVM gas, measured instead of quoted.**
 
-▶ **Live: https://gas-lab.vercel.app**
+▶ **Live: https://evm-gas-lab.vercel.app**
 
 ---
 
