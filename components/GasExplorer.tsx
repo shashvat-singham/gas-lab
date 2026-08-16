@@ -10,6 +10,7 @@
  */
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import type {Experiment, LabReport} from "../engine/experiments";
+import LiveCost from "./LiveCost";
 
 const fmt = (x: number) => x.toLocaleString("en-US", {maximumFractionDigits: 0});
 
@@ -162,17 +163,27 @@ export default function GasExplorer() {
 
   if (!report) {
     return (
-      <div className="panel">
-        <div className="panel-body" style={{textAlign: "center", padding: 48, color: "var(--dim)"}}>
-          <span className="spinner" />
-          deploying the contract and running every experiment in your browser — {progress}
+      <>
+        <LiveCost onAdopt={(g, e) => {
+          setGwei(Number(g.toFixed(2)));
+          setEth(Math.round(e));
+        }} />
+        <div className="panel">
+          <div className="panel-body" style={{textAlign: "center", padding: 48, color: "var(--dim)"}}>
+            <span className="spinner" />
+            deploying the contract and running every experiment in your browser — {progress}
+          </div>
         </div>
-      </div>
+      </>
     );
   }
 
   return (
     <>
+      <LiveCost onAdopt={(g, e) => {
+        setGwei(Number(g.toFixed(2)));
+        setEth(Math.round(e));
+      }} />
       <div className="stats" style={{border: "1px solid var(--line)", borderRadius: 14, overflow: "hidden", marginBottom: 18}}>
         <div className="stat">
           <div className="stat-label">experiments</div>

@@ -6,13 +6,18 @@ export default function Page() {
   return (
     <main className="wrap">
       <header className="masthead">
-        <div className="eyebrow">EIP-2929 · SSTORE · memory expansion · measured in your browser</div>
-        <h1>Gas folklore, replaced with gas measurements.</h1>
+        <div className="eyebrow">live gas · live ETH price · a real EVM in your browser</div>
+        <h1>What will this transaction cost, right now?</h1>
         <p className="lede">
-          Every Solidity team carries a list of gas beliefs — pack your structs, use custom errors,
-          mark it unchecked — mostly inherited from blog posts written for other compiler versions
-          and other hardforks. The numbers below are not quoted from anywhere: a real EVM runs the
-          compiled contract in your browser, right now, and reports what the interpreter charged.
+          The first table answers the question people actually ask before sending anything: current
+          gas on Ethereum, Base and Arbitrum, multiplied by the live ETH price, for the transactions
+          people actually send — refreshed while you watch, from public endpoints, no key.
+        </p>
+        <p className="lede">
+          Below it, the part for the engineers: every gas belief your team argues about — pack your
+          structs, use custom errors, mark it unchecked — measured instead of quoted. A real EVM
+          runs the compiled contract in your browser and reports what the interpreter charged, and
+          one click prices those measurements at the live mainnet conditions above.
         </p>
         <p className="lede">
           Each experiment is a pair that differs in exactly one decision. Both sides are fuzz-tested
