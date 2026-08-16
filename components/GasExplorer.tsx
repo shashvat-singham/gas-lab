@@ -1,13 +1,15 @@
 "use client";
 
 /**
- * Runs the full experiment suite in an in-browser EVM on mount, then renders
- * each belief as a measured pair with a dollar figure attached. Gas price and
- * ETH price are inputs, not assumptions — the reader prices the difference for
- * their own chain conditions.
+ * Runs the full experiment suite in an in-browser EVM on mount, then keeps
+ * that EVM alive so the page stays an instrument rather than a report: the
+ * loop and array experiments carry sliders that re-measure as you drag, the
+ * memory curve takes any offset you type, and one button re-deploys and
+ * re-measures everything from scratch. Gas price and ETH price are inputs
+ * too — the reader prices every difference for their own chain conditions.
  */
-import {useEffect, useMemo, useState} from "react";
-import type {LabReport} from "../engine/experiments";
+import {useCallback, useEffect, useMemo, useRef, useState} from "react";
+import type {Experiment, LabReport} from "../engine/experiments";
 
 const fmt = (x: number) => x.toLocaleString("en-US", {maximumFractionDigits: 0});
 
@@ -31,7 +33,7 @@ function GasBar({label, gas, max, accent}: {label: string; gas: number; max: num
             borderRadius: 4,
             background: accent ? "var(--accent)" : "var(--dim)",
             opacity: accent ? 0.95 : 0.55,
-            transition: "width 0.6s cubic-bezier(0.16,1,0.3,1)"
+            transition: "width 0.35s cubic-bezier(0.16,1,0.3,1)"
           }}
         />
       </div>
@@ -39,12 +41,13 @@ function GasBar({label, gas, max, accent}: {label: string; gas: number; max: num
   );
 }
 
-function MemoryChart({points}: {points: {offsetKb: number; gas: number}[]}) {
+function MemoryChart({points, custom}: {points: {offsetKb: number; gas: number}[]; custom: {offsetKb: number; gas: number} | null}) {
   const W = 640;
   const H = 260;
   const PAD = {l: 64, r: 20, t: 16, b: 40};
-  const xMax = Math.max(...points.map(p => p.offsetKb));
-  const yMax = Math.max(...points.map(p => p.gas)) * 1.06;
+  const all = custom ? [...points, custom] : points;
+  const xMax = Math.max(...all.map(p => p.offsetKb), 64);
+  const yMax = Math.max(...all.map(p => p.gas)) * 1.06;
   const x = (v: number) => PAD.l + (v / xMax) * (W - PAD.l - PAD.r);
   const y = (v: number) => PAD.t + (1 - v / yMax) * (H - PAD.t - PAD.b);
   const path = points.map((p, i) => `${i === 0 ? "M" : "L"}${x(p.offsetKb).toFixed(1)},${y(p.gas).toFixed(1)}`).join(" ");
@@ -57,7 +60,7 @@ function MemoryChart({points}: {points: {offsetKb: number; gas: number}[]}) {
           <text x={PAD.l - 8} y={y(v) + 3} textAnchor="end">{v === 0 ? "0" : `${(v / 1e6).toFixed(1)}M`}</text>
         </g>
       ))}
-      {[0, 256, 512, 1024].map(v => (
+      {[0, 256, 512, 1024].filter(v => v <= xMax).map(v => (
         <text key={v} x={x(v)} y={H - PAD.b + 15} textAnchor="middle">{v} KB</text>
       ))}
       <text x={PAD.l} y={H - 6}>highest memory offset touched</text>
@@ -68,35 +71,94 @@ function MemoryChart({points}: {points: {offsetKb: number; gas: number}[]}) {
           <title>{`${p.offsetKb} KB → ${fmt(p.gas)} gas`}</title>
         </circle>
       ))}
+      {custom && (
+        <g>
+          <line x1={x(custom.offsetKb)} x2={x(custom.offsetKb)} y1={PAD.t} y2={H - PAD.b} stroke="var(--warn)" strokeWidth="1" strokeDasharray="4 4" />
+          <circle cx={x(custom.offsetKb)} cy={y(custom.gas)} r="5" fill="var(--warn)" />
+          <text x={Math.min(x(custom.offsetKb) + 8, W - 130)} y={y(custom.gas) - 8} fill="var(--warn)">
+            yours: {fmt(custom.gas)} gas
+          </text>
+        </g>
+      )}
     </svg>
   );
 }
 
 export default function GasExplorer() {
   const [report, setReport] = useState<LabReport | null>(null);
+  const [experiments, setExperiments] = useState<Experiment[]>([]);
   const [progress, setProgress] = useState("starting the EVM…");
   const [gwei, setGwei] = useState(1);
   const [eth, setEth] = useState(4000);
   const [scale, setScale] = useState(1_000_000);
+  const [loopN, setLoopN] = useState(200);
+  const [arrayN, setArrayN] = useState(64);
+  const [customKb, setCustomKb] = useState(300);
+  const [customPoint, setCustomPoint] = useState<{offsetKb: number; gas: number} | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const engine = useRef<typeof import("../engine/experiments") | null>(null);
+  const seq = useRef(0);
 
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const {runAllExperiments} = await import("../engine/experiments");
-      const result = await runAllExperiments(label => {
-        if (alive) setProgress(label);
-      });
-      if (alive) setReport(result);
-    })();
-    return () => {
-      alive = false;
-    };
+  const runAll = useCallback(async () => {
+    setReport(null);
+    setCustomPoint(null);
+    setProgress("deploying the contract…");
+    const mod = engine.current ?? (engine.current = await import("../engine/experiments"));
+    const result = await mod.runAllExperiments(label => setProgress(label));
+    setReport(result);
+    setExperiments(result.experiments);
+    setLoopN(200);
+    setArrayN(64);
   }, []);
 
-  const savings = useMemo(() => {
-    if (!report) return [];
-    return report.experiments.map(e => ({...e, diff: e.costly.gas - e.cheap.gas}));
+  useEffect(() => {
+    void runAll();
+  }, [runAll]);
+
+  /* Slider handlers: re-measure just that pair on the live EVM. A sequence
+     counter drops stale results when the slider moves faster than the EVM. */
+  const remeasureLoop = useCallback(async (n: number) => {
+    setLoopN(n);
+    if (!report || !engine.current) return;
+    const my = ++seq.current;
+    setBusy("unchecked");
+    const {unchecked, checked} = await engine.current.measureLoop(report.lab, n);
+    if (my !== seq.current) return;
+    setExperiments(xs => xs.map(e => e.id === "unchecked"
+      ? {...e,
+         cheap: {label: `unchecked loop, ${n} iterations`, gas: unchecked},
+         costly: {label: `checked loop, ${n} iterations`, gas: checked}}
+      : e));
+    setBusy(null);
   }, [report]);
+
+  const remeasureArray = useCallback(async (n: number) => {
+    setArrayN(n);
+    if (!report || !engine.current) return;
+    const my = ++seq.current;
+    setBusy("calldata");
+    const {calldata, memory} = await engine.current.measureArray(report.lab, n);
+    if (my !== seq.current) return;
+    setExperiments(xs => xs.map(e => e.id === "calldata"
+      ? {...e,
+         cheap: {label: `uint256[${n}] as calldata`, gas: calldata},
+         costly: {label: `uint256[${n}] as memory`, gas: memory}}
+      : e));
+    setBusy(null);
+  }, [report]);
+
+  const probeOffset = useCallback(async () => {
+    if (!report || !engine.current) return;
+    setBusy("memory");
+    const gas = await engine.current.measureMemoryOffset(report.lab, customKb);
+    setCustomPoint({offsetKb: customKb, gas});
+    setBusy(null);
+  }, [report, customKb]);
+
+  const savings = useMemo(
+    () => experiments.map(e => ({...e, diff: e.costly.gas - e.cheap.gas})),
+    [experiments]
+  );
 
   if (!report) {
     return (
@@ -113,8 +175,13 @@ export default function GasExplorer() {
     <>
       <div className="stats" style={{border: "1px solid var(--line)", borderRadius: 14, overflow: "hidden", marginBottom: 18}}>
         <div className="stat">
-          <div className="stat-label">experiments run</div>
-          <div className="stat-value accent">{report.experiments.length + 1}</div>
+          <div className="stat-label">experiments</div>
+          <div className="stat-value accent" style={{display: "flex", gap: 10, alignItems: "center"}}>
+            {experiments.length + 1}
+            <button className="tiny" onClick={() => void runAll()} title="Redeploy the contract and measure everything again">
+              re-run all
+            </button>
+          </div>
         </div>
         <div className="stat">
           <div className="stat-label">deploy gas (measured)</div>
@@ -154,6 +221,7 @@ export default function GasExplorer() {
             <div className="panel-head">
               <span className="panel-title">{e.title}</span>
               <span className="row" style={{alignItems: "center", gap: 6}}>
+                {busy === e.id && <span className="spinner" />}
                 <span className="pill">{e.unit}</span>
                 <span className="pill good">−{fmt(e.diff)} gas</span>
               </span>
@@ -162,15 +230,33 @@ export default function GasExplorer() {
               <div style={{fontSize: 13.5, color: "var(--text)", marginBottom: 12, lineHeight: 1.5}}>{e.belief}</div>
               <GasBar label={e.cheap.label} gas={e.cheap.gas} max={e.costly.gas} accent />
               <GasBar label={e.costly.label} gas={e.costly.gas} max={e.costly.gas} accent={false} />
-              <div className="note" style={{marginTop: 10}}>{e.mechanism}</div>
+
+              {/* The parameterizable pairs are instruments: drag, and the EVM
+                  re-charges both sides at your size. */}
+              {e.id === "unchecked" && (
+                <div className="field" style={{marginTop: 12, marginBottom: 0}}>
+                  <div className="field-label">
+                    <span>iterations — drag to re-measure live</span>
+                    <span className="field-value">{loopN}</span>
+                  </div>
+                  <input type="range" min={20} max={500} step={20} value={loopN} onChange={ev => void remeasureLoop(Number(ev.target.value))} />
+                </div>
+              )}
+              {e.id === "calldata" && (
+                <div className="field" style={{marginTop: 12, marginBottom: 0}}>
+                  <div className="field-label">
+                    <span>array length — drag to re-measure live</span>
+                    <span className="field-value">{arrayN}</span>
+                  </div>
+                  <input type="range" min={8} max={256} step={8} value={arrayN} onChange={ev => void remeasureArray(Number(ev.target.value))} />
+                </div>
+              )}
+
               <div style={{marginTop: 10, paddingTop: 10, borderTop: "1px solid var(--line-soft)", display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap"}}>
                 <span className="note" style={{maxWidth: "70%"}}>
                   <span style={{color: "var(--accent)"}}>verdict · </span>
                   {e.verdict}
                 </span>
-                {/* Only per-call differences scale with operation count; a
-                    deploy-time cost is paid exactly once, so quoting it per
-                    million operations would be a lie. */}
                 <span style={{fontFamily: "var(--mono)", fontSize: 12, color: "var(--warn)", whiteSpace: "nowrap"}}>
                   {e.unit === "gas to deploy"
                     ? `$${usd(e.diff, gwei, eth).toFixed(2)} once, at deploy`
@@ -187,15 +273,30 @@ export default function GasExplorer() {
       <div className="panel" style={{marginTop: 18}}>
         <div className="panel-head">
           <span className="panel-title">the quadratic one — memory expansion, measured</span>
+          <span className="row" style={{alignItems: "center", gap: 6}}>
+            {busy === "memory" && <span className="spinner" />}
+            <input
+              type="number"
+              min={0}
+              max={2048}
+              value={customKb}
+              onChange={ev => setCustomKb(Math.max(0, Math.min(2048, Number(ev.target.value))))}
+              onKeyDown={ev => ev.key === "Enter" && void probeOffset()}
+              style={{width: 70, padding: "3px 6px"}}
+            />
+            <span className="note">KB</span>
+            <button className="tiny" onClick={() => void probeOffset()}>measure this offset</button>
+          </span>
         </div>
         <div className="panel-body">
-          <MemoryChart points={report.memoryCurve} />
+          <MemoryChart points={report.memoryCurve} custom={customPoint} />
           <div className="note" style={{marginTop: 8}}>
             One MLOAD at increasing offsets. Memory costs 3 gas per word plus a quadratic term
             (words²/512, EIP-defined since Frontier) — linear until roughly 32 KB, then the square
             takes over: touching offset 1 MB costs {fmt(report.memoryCurve[report.memoryCurve.length - 1].gas)} gas
-            before doing any work at all. This is why unbounded ABI decoding and giant in-memory
-            arrays are a denial-of-service surface, not just a cost problem.
+            before doing any work at all. Type any offset above and the EVM measures it while you
+            watch. This is why unbounded ABI decoding and giant in-memory arrays are a
+            denial-of-service surface, not just a cost problem.
           </div>
         </div>
       </div>

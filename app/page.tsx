@@ -17,7 +17,10 @@ export default function Page() {
         <p className="lede">
           Each experiment is a pair that differs in exactly one decision. Both sides are fuzz-tested
           in Foundry to agree on the answer, so the gas difference measures the decision and nothing
-          else — and the dollar column prices it at whatever gas conditions you type in.
+          else. And nothing here is a screenshot of a result: drag the loop and array sliders and
+          the EVM re-charges both sides at your size, type any memory offset and it lands on the
+          curve, price everything at whatever gas conditions you type in — or redeploy and re-run
+          the whole suite with one button.
         </p>
         <p className="lede">
           One of the eight came back against the folklore. At revert time, a{" "}

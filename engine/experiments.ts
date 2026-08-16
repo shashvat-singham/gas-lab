@@ -29,6 +29,9 @@ export type LabReport = {
   runtimeBytes: number;
   experiments: Experiment[];
   memoryCurve: MemoryPoint[];
+  /** The live EVM the report was measured on — the UI keeps it and re-runs
+      individual experiments against it as the visitor drags a slider. */
+  lab: LabInstance;
 };
 
 const ARR64 = Array.from({length: 64}, (_, i) => BigInt(i * i));
@@ -150,6 +153,28 @@ export async function runAllExperiments(onProgress?: (label: string) => void): P
     deployGas: Number(lab.deployGas),
     runtimeBytes: lab.runtimeBytes,
     experiments,
-    memoryCurve
+    memoryCurve,
+    lab
   };
+}
+
+/* ------------------------------------------------- live re-measurement */
+
+/** Re-run the parameterizable pairs at a visitor-chosen size. Same EVM, same
+    fresh-transaction semantics — only the argument changes. */
+export async function measureLoop(lab: LabInstance, iterations: number) {
+  const unchecked = Number((await call(lab, "sumUnchecked", [BigInt(iterations)])).gas);
+  const checked = Number((await call(lab, "sumChecked", [BigInt(iterations)])).gas);
+  return {unchecked, checked};
+}
+
+export async function measureArray(lab: LabInstance, length: number) {
+  const xs = Array.from({length}, (_, i) => BigInt(i * i));
+  const calldata = Number((await call(lab, "sumCalldata", [xs])).gas);
+  const memory = Number((await call(lab, "sumMemory", [xs])).gas);
+  return {calldata, memory};
+}
+
+export async function measureMemoryOffset(lab: LabInstance, offsetKb: number) {
+  return Number((await call(lab, "touchMemory", [BigInt(Math.round(offsetKb * 1024))])).gas);
 }
