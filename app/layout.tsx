@@ -2,9 +2,9 @@ import type {Metadata} from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Gas Lab — what a transaction costs right now, and why",
+  title: "GasPilot — know what a transaction costs before you send it",
   description:
-    "Live transaction costs on Ethereum, Base and Arbitrum from live gas and the live ETH price — plus every gas belief measured in a real in-browser EVM, each with a verdict and a dollar figure at the conditions you choose."
+    "Pick a transaction and see what it costs right now on Ethereum, Base and Arbitrum — live gas × live ETH price, with a cheapest-chain recommendation. Under the hood: eight gas beliefs measured in a real in-browser EVM on forge-built bytecode."
 };
 
 export default function RootLayout({children}: {children: React.ReactNode}) {

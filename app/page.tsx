@@ -1,3 +1,4 @@
+import GasPilot from "../components/GasPilot";
 import GasExplorer from "../components/GasExplorer";
 
 const REPO = "https://github.com/shashvat-singham/gas-lab";
@@ -5,34 +6,31 @@ const REPO = "https://github.com/shashvat-singham/gas-lab";
 export default function Page() {
   return (
     <main className="wrap">
-      <header className="masthead">
-        <div className="eyebrow">live gas · live ETH price · a real EVM in your browser</div>
-        <h1>What will this transaction cost, right now?</h1>
-        <p className="lede">
-          The first table answers the question people actually ask before sending anything: current
-          gas on Ethereum, Base and Arbitrum, multiplied by the live ETH price, for the transactions
-          people actually send — refreshed while you watch, from public endpoints, no key.
+      <GasPilot />
+
+      <section className="under-hood">
+        <div className="eyebrow">under the hood · a real EVM in your browser</div>
+        <h2>Eight gas beliefs, measured instead of quoted</h2>
+        <p className="section-note">
+          The numbers above are only as good as the machinery below. This is the part for the
+          engineers: every gas belief your team argues about — pack your structs, use custom errors,
+          mark it <code>unchecked</code> — measured live. A real EVM runs the compiled contract in
+          your browser and reports what the interpreter charged, and one click prices those
+          measurements at the live mainnet conditions above.
         </p>
-        <p className="lede">
-          Below it, the part for the engineers: every gas belief your team argues about — pack your
-          structs, use custom errors, mark it unchecked — measured instead of quoted. A real EVM
-          runs the compiled contract in your browser and reports what the interpreter charged, and
-          one click prices those measurements at the live mainnet conditions above.
-        </p>
-        <p className="lede">
+        <p className="section-note">
           Each experiment is a pair that differs in exactly one decision. Both sides are fuzz-tested
           in Foundry to agree on the answer, so the gas difference measures the decision and nothing
-          else. And nothing here is a screenshot of a result: drag the loop and array sliders and
-          the EVM re-charges both sides at your size, type any memory offset and it lands on the
-          curve, price everything at whatever gas conditions you type in — or redeploy and re-run
-          the whole suite with one button.
+          else. Nothing here is a screenshot of a result: drag the loop and array sliders and the
+          EVM re-charges both sides at your size, type any memory offset and it lands on the curve,
+          or redeploy and re-run the whole suite with one button.
         </p>
-        <p className="lede">
-          One of the eight came back against the folklore. At revert time, a{" "}
-          <code>require</code> with a message costs almost exactly what a custom error costs — the
-          per-call saving everyone repeats is not there. What the string actually costs is
-          bytecode, paid once at deploy and carried forever, which is why that experiment is
-          measured at deploy and labelled that way instead of being quietly dropped.
+        <p className="section-note">
+          One of the eight came back against the folklore. At revert time, a <code>require</code>{" "}
+          with a message costs almost exactly what a custom error costs — the per-call saving
+          everyone repeats is not there. What the string actually costs is bytecode, paid once at
+          deploy and carried forever, which is why that experiment is measured at deploy and
+          labelled that way instead of being quietly dropped.
         </p>
         <div className="masthead-links">
           <a href={REPO}>source ↗</a>
@@ -40,7 +38,7 @@ export default function Page() {
           <a href={`${REPO}/blob/main/test/GasLab.t.sol`}>foundry tests ↗</a>
           <a href={`${REPO}/blob/main/engine/evm.ts`}>evm.ts ↗</a>
         </div>
-      </header>
+      </section>
 
       <section>
         <GasExplorer />
@@ -122,7 +120,7 @@ export default function Page() {
       </section>
 
       <footer>
-        <span>Shashvat Singham · measured on @ethereumjs/evm, verified in Foundry</span>
+        <span>GasPilot · Shashvat Singham — live prices from public RPCs, measured on @ethereumjs/evm, verified in Foundry</span>
         <span>
           <a href={REPO}>github.com/shashvat-singham/gas-lab</a>
         </span>

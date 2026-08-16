@@ -25,9 +25,10 @@ const CHAINS: Omit<ChainNow, "gwei">[] = [
     the range real transactions land in, labelled as such in the UI. */
 export const ACTIONS: {label: string; gas: number; note: string}[] = [
   {label: "ETH transfer", gas: 21_000, note: "protocol constant"},
-  {label: "ERC-20 transfer", gas: 55_000, note: "typical"},
+  {label: "ERC-20 transfer", gas: 65_000, note: "typical"},
   {label: "Uniswap swap", gas: 150_000, note: "typical"},
-  {label: "NFT mint", gas: 100_000, note: "typical"}
+  {label: "NFT mint", gas: 120_000, note: "typical"},
+  {label: "Contract deploy", gas: 1_200_000, note: "typical mid-size contract"}
 ];
 
 async function gasPriceGwei(rpc: string): Promise<number | null> {

@@ -1,16 +1,29 @@
-# Gas Lab
+# GasPilot
 
-**Eight beliefs about EVM gas, measured instead of quoted.**
+**Know what a transaction costs before you send it — and which chain is cheapest right now.**
 
 ▶ **Live: https://evm-gas-lab.vercel.app**
 
 ---
 
-## What it is
+## The product
 
-Every Solidity team carries gas folklore — pack your structs, custom errors are cheaper, mark it
-`unchecked` — mostly inherited from posts written for other compiler versions and other hardforks.
-This repo replaces the folklore with measurements:
+Pick the transaction you're about to send — an ETH transfer, an ERC-20 transfer, a Uniswap swap,
+an NFT mint, a contract deploy, or any gas amount you type in — and GasPilot prices it in dollars
+on Ethereum, Base and Arbitrum, from the live gas price on each network and the live ETH price,
+refreshed every ~20 seconds from public endpoints with no API key. The banner at the top does the
+arithmetic people actually want done: *"Send on Base — 97% cheaper than Ethereum right now."*
+
+One honest caveat, printed on the page rather than hidden here: the L2 figures are **execution
+fees** at the live L2 gas price — Base and Arbitrum charge an L1 data fee on top, so read L2
+numbers as "at least".
+
+## Under the hood
+
+The pricing layer sits on top of a measurement lab, and the lab is the reason to trust the
+numbers. Every Solidity team carries gas folklore — pack your structs, custom errors are cheaper,
+mark it `unchecked` — mostly inherited from posts written for other compiler versions and other
+hardforks. The page below the hero replaces the folklore with measurements:
 
 - `src/GasLab.sol` — paired implementations of the same task, each pair differing in **exactly one
   decision**: storage packing, cold vs warm access (EIP-2929), revert strings vs custom errors,
@@ -20,8 +33,9 @@ This repo replaces the folklore with measurements:
   (`@ethereumjs/evm`) and charges real gas, one fresh transaction per measurement — so EIP-2929
   warmth never leaks between the two sides of a comparison.
 - Each experiment ships with the mechanism (which EIP prices it), a verdict (use when / skip when),
-  and a **dollar figure at your own gas price and ETH price** — both are inputs, because 2,000 gas
-  is dust at 1 gwei and an architecture decision at 100M operations.
+  and a **dollar figure at your own gas price and ETH price** — one click adopts the live mainnet
+  conditions from the hero, because 2,000 gas is dust at 1 gwei and an architecture decision at
+  100M operations.
 
 ## The result that came back against the premise
 
@@ -53,16 +67,19 @@ multiplying a one-time cost by a million operations.
 
 ## Honest limits
 
-Execution gas only (no 21k intrinsic, no calldata costs — which often dwarf micro-optimizations);
-L2s bill data availability, not execution; one solc version and optimizer config (that's why CI
-asserts orderings, not absolutes); and micro-benchmarks are not architecture — fewer storage
-writes beats all of this.
+The hero prices execution gas at the live gas price — on L2s the L1 data fee comes on top, and the
+"typical" gas figures for swaps, mints and deploys are round numbers in the range real
+transactions land in (hover them to see the figure and the label). The lab measures execution gas
+only (no 21k intrinsic, no calldata costs — which often dwarf micro-optimizations); L2s bill data
+availability, not execution; one solc version and optimizer config (that's why CI asserts
+orderings, not absolutes); and micro-benchmarks are not architecture — fewer storage writes beats
+all of this.
 
 ## Run it
 
 ```bash
 forge build && forge test     # correctness + gas-ordering assertions, fuzzed
 npm run artifacts             # export ABI + bytecode for the web app
-npm install && npm run dev    # the lab
+npm install && npm run dev    # the product + the lab
 npm test                      # the same assertions against the browser EVM
 ```

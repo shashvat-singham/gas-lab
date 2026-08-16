@@ -1,50 +1,30 @@
 "use client";
 
 /**
- * The product half of the page: what common transactions cost right now, in
- * dollars, on three real networks — live gas prices and the live ETH price,
- * refreshed on a timer. "Use my live numbers" pushes the current mainnet
- * conditions into the measurement section below, so the experiments price
- * themselves at reality instead of a default.
+ * The full grid behind the hero: every action on every chain at once, from
+ * the same shared live feed the hero uses (one fetch cycle, two views).
+ * "Use my live numbers" pushes the current mainnet conditions into the
+ * measurement section below, so the experiments price themselves at reality
+ * instead of a default.
  */
-import {useCallback, useEffect, useState} from "react";
-import {fetchChains, fetchEthUsd, ACTIONS, type ChainNow} from "../engine/livechain";
-
-const REFRESH_MS = 20_000;
+import {ACTIONS} from "../engine/livechain";
+import {useLiveNow, REFRESH_MS} from "./useLiveNow";
 
 function money(x: number): string {
-  if (x >= 0.995) return `$${x.toFixed(2)}`;
   if (x >= 0.01) return `$${x.toFixed(2)}`;
   return `$${x.toFixed(4)}`;
 }
 
 export default function LiveCost({onAdopt}: {onAdopt: (gwei: number, eth: number) => void}) {
-  const [chains, setChains] = useState<ChainNow[] | null>(null);
-  const [ethUsd, setEthUsd] = useState<number | null>(null);
-  const [asOf, setAsOf] = useState<string>("");
-  const [refreshing, setRefreshing] = useState(false);
-
-  const refresh = useCallback(async () => {
-    setRefreshing(true);
-    const [nextChains, nextEth] = await Promise.all([fetchChains(), fetchEthUsd()]);
-    setChains(nextChains);
-    setEthUsd(nextEth);
-    setAsOf(new Date().toLocaleTimeString());
-    setRefreshing(false);
-  }, []);
-
-  useEffect(() => {
-    void refresh();
-    const timer = setInterval(() => void refresh(), REFRESH_MS);
-    return () => clearInterval(timer);
-  }, [refresh]);
+  const {chains, ethUsd, fetchedAt, refreshing} = useLiveNow();
+  const asOf = fetchedAt ? new Date(fetchedAt).toLocaleTimeString() : "";
 
   const mainnet = chains?.find(c => c.name === "Ethereum");
 
   return (
     <div className="panel" style={{marginBottom: 18}}>
       <div className="panel-head">
-        <span className="panel-title">right now, on the real networks — live gas × live ETH price</span>
+        <span className="panel-title">the full grid — every action on every chain, live</span>
         <span className="row" style={{alignItems: "center", gap: 8}}>
           {refreshing && <span className="spinner" />}
           <span className="note">
