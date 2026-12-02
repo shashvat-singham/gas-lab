@@ -1,10 +1,20 @@
+<div align="center">
+<!-- hero -->
+
 # GasPilot
 
 **Know what a transaction costs before you send it — and which chain is cheapest right now.**
 
-▶ **Live: https://evm-gas-lab.vercel.app**
+[![Live demo](https://img.shields.io/badge/Live%20demo-gas--lab--phi.vercel.app-2ea44f?style=for-the-badge&logo=vercel&logoColor=white)](https://gas-lab-phi.vercel.app)
 
----
+![Next.js](https://img.shields.io/badge/Next.js-000000?logo=nextdotjs&logoColor=white) ![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) ![Solidity](https://img.shields.io/badge/Solidity-363636?logo=solidity&logoColor=white) ![viem](https://img.shields.io/badge/viem-1E1E20) ![Foundry](https://img.shields.io/badge/Foundry-1F1F1F) ![Vitest](https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white) ![Vercel](https://img.shields.io/badge/Vercel-000000?logo=vercel&logoColor=white)
+
+<a href="https://gas-lab-phi.vercel.app"><img src="docs/demo/demo.gif" alt="GasPilot in action" width="880"></a>
+
+<sub>Recorded on the live site · <a href="docs/demo/demo.mp4">full-quality video (MP4)</a></sub>
+
+<!-- /hero -->
+</div>
 
 ## The product
 
@@ -83,3 +93,11 @@ npm run artifacts             # export ABI + bytecode for the web app
 npm install && npm run dev    # the product + the lab
 npm test                      # the same assertions against the browser EVM
 ```
+
+## Tech stack
+
+Next.js · React · TypeScript · Solidity · viem · Foundry · Vitest · Vercel
+
+## Deployment
+
+Deployed on Vercel from this repository: every push to the production branch ships automatically, and pushes that only touch this README or `docs/demo/` are skipped.
